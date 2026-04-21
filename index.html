@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ALS Stallion — CG Physics Training</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+:root{
+  --bg:#05080f;--panel:#090d1a;--border:#162030;
+  --gold:#f0b830;--red:#e83030;--green:#20c060;--amber:#e08820;
+  --blue:#2878e0;--teal:#18b8d0;--purple:#8040e0;
+  --text:#b8cce8;--muted:#344a66;--dim:#1a2840;
+  --cg:#ff2828;--force:#ff7700;--weight:#2090ff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text)}
+
+/* HEADER */
+#hdr{background:linear-gradient(90deg,#080c1c,#05080f);border-bottom:1px solid var(--border);padding:9px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:8px}
+.ht{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--gold);letter-spacing:1px}
+.hs{font-size:9px;color:var(--muted);margin-top:1px;letter-spacing:.4px}
+.hbadge{background:#080f20;border:1px solid #1a3a60;color:#4a80b8;font-size:9px;padding:3px 10px;border-radius:10px;font-family:'Rajdhani',sans-serif;font-weight:600;letter-spacing:.8px;white-space:nowrap}
+
+/* SCENARIO SELECTOR */
+#scen-bar{display:flex;background:#060a14;border-bottom:1px solid var(--border);flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+#scen-bar::-webkit-scrollbar{display:none}
+.stab{flex:1;min-width:100px;padding:9px 6px 8px;font-size:9px;font-weight:600;color:var(--muted);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;transition:all .2s;text-align:center;font-family:'Rajdhani',sans-serif;letter-spacing:.5px;line-height:1.3}
+.stab .ico{font-size:15px;display:block;margin-bottom:2px}
+.stab:hover{color:#7aa8d0;background:#08101e}
+.stab.on{color:var(--gold);border-bottom-color:var(--gold);background:#08101e}
+
+/* LAYOUT */
+#body{display:flex;flex:1;min-height:0}
+#viz{flex:1;min-width:0;position:relative;overflow:hidden;background:var(--bg)}
+canvas{display:block;width:100%;height:100%}
+
+/* SIDE PANEL */
+#side{width:255px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+
+/* STATS GRID */
+#stats{display:grid;grid-template-columns:1fr 1fr;flex-shrink:0}
+.sc{padding:8px 10px;border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+.sc:nth-child(2n){border-right:none}
+.sl{font-size:7px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px}
+.sv{font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;transition:all .5s}
+.sv.g{color:var(--green)}.sv.a{color:var(--amber)}.sv.r{color:var(--red)}.sv.b{color:var(--blue)}
+
+/* CG SHIFT INDICATOR */
+#cgshift{padding:10px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.cgs-title{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:7px}
+.cgs-track{position:relative;height:12px;background:#08101e;border-radius:6px;border:1px solid var(--border);margin-bottom:3px}
+.cgs-fill{position:absolute;top:0;left:0;height:100%;border-radius:6px;transition:width .9s cubic-bezier(.4,0,.2,1),background .9s}
+.cgs-needle{position:absolute;top:-3px;width:3px;height:18px;background:#fff;border-radius:2px;transition:left .9s cubic-bezier(.4,0,.2,1);box-shadow:0 0 6px rgba(255,255,255,.5)}
+.cgs-labels{display:flex;justify-content:space-between;font-size:7px;color:var(--muted)}
+.cgs-val{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;color:var(--cg);margin-top:4px;text-align:center}
+
+/* NARRATION */
+#narr{flex:1;overflow-y:auto;padding:11px 12px 8px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+#nt{font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;letter-spacing:.3px}
+#nb{font-size:11px;line-height:1.85;color:#7a9abd}
+#nb b{color:var(--gold);font-weight:600}
+#nb .wr{color:#ff6644;font-weight:600}
+#nb .gr{color:var(--green)}
+#nb .br{display:block;height:5px}
+
+/* CONTROLS */
+#ctrl{padding:9px 12px 11px;border-top:1px solid var(--border);flex-shrink:0}
+.brow{display:flex;gap:6px;margin-bottom:8px}
+.btn{flex:1;padding:7px 8px;border-radius:14px;border:none;cursor:pointer;font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;letter-spacing:.4px;transition:all .18s;display:flex;align-items:center;justify-content:center;gap:4px}
+.btn:active{transform:scale(.96)}
+.bplay{background:var(--gold);color:#05080f}.bplay:hover{background:#f8d050}
+.bstop{background:#08111e;color:#4a7ab0;border:1px solid #1a3050}.bstop:hover{background:#0c1828}
+.vrow{display:flex;align-items:center;gap:7px}
+.vl{font-size:8px;color:var(--muted);white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--gold);height:3px}
+#vs{font-size:8px;padding:2px 7px;border-radius:8px;background:#060d18;border:1px solid var(--dim);color:var(--muted);white-space:nowrap}
+#vs.spk{color:var(--green);border-color:var(--green)}
+
+/* FORMULA BAR */
+#fbar{background:#050810;border-top:1px solid var(--border);padding:5px 14px;font-size:9px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;flex-shrink:0;font-family:'Rajdhani',sans-serif}
+#fbar span{color:var(--gold)}
+
+@media(max-width:640px){#side{width:200px}.ht{font-size:14px}}
+@media(max-width:520px){#body{flex-direction:column}#side{width:100%;max-height:220px;border-left:none;border-top:1px solid var(--border)}}
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <div>
+    <div class="ht">ALS STALLION — CG PHYSICS SIMULATION</div>
+    <div class="hs">Ashok Leyland Stallion 4×4 | Moving Vehicle | Centre of Gravity Training</div>
+  </div>
+  <div class="hbadge">LIVE PHYSICS</div>
+</div>
+
+<div id="scen-bar">
+  <button class="stab on" onclick="go(0)"><span class="ico">🚛</span>Unladen<br>40 km/h</button>
+  <button class="stab" onclick="go(1)"><span class="ico">📦</span>5-Ton<br>40 km/h</button>
+  <button class="stab" onclick="go(2)"><span class="ico">⚖️</span>7.5-Ton<br>40 km/h</button>
+  <button class="stab" onclick="go(3)"><span class="ico">⚡</span>Same Load<br>Speed Change</button>
+  <button class="stab" onclick="go(4)"><span class="ico">↩️</span>Turn at<br>40 km/h</button>
+  <button class="stab" onclick="go(5)"><span class="ico">🌀</span>Turn at<br>80 km/h</button>
+  <button class="stab" onclick="go(6)"><span class="ico">💥</span>NH-44<br>Accident</button>
+</div>
+
+<div id="body">
+  <div id="viz"><canvas id="cv"></canvas></div>
+  <div id="side">
+    <div id="stats">
+      <div class="sc"><div class="sl">Speed</div><div class="sv b" id="s-spd">40 km/h</div></div>
+      <div class="sc"><div class="sl">Total Weight</div><div class="sv" id="s-wt">~7,500 kg</div></div>
+      <div class="sc"><div class="sl">CG from Front</div><div class="sv" id="s-cg">1.925 m</div></div>
+      <div class="sc"><div class="sl">CG Height</div><div class="sv" id="s-cgh">1.1 m</div></div>
+      <div class="sc"><div class="sl">Rear Axle Load</div><div class="sv" id="s-ra">~3,800 kg</div></div>
+      <div class="sc"><div class="sl">Risk Level</div><div class="sv g" id="s-risk">LOW ✓</div></div>
+    </div>
+    <div id="cgshift">
+      <div class="cgs-title">CG Position along Wheelbase (4.5 m)</div>
+      <div class="cgs-track">
+        <div class="cgs-fill" id="cgfill" style="width:42%;background:var(--green)"></div>
+        <div class="cgs-needle" id="cgneedle" style="left:42%"></div>
+      </div>
+      <div class="cgs-labels"><span>Front Axle</span><span>Rear Axle</span></div>
+      <div class="cgs-val" id="cgval">CG @ 1.925 m from front axle</div>
+    </div>
+    <div id="narr">
+      <div id="nt">Select a scenario</div>
+      <div id="nb">Click any tab above to begin...</div>
+    </div>
+    <div id="ctrl">
+      <div class="brow">
+        <button class="btn bplay" id="pb" onclick="playScene()">▶ Play &amp; Narrate</button>
+        <button class="btn bstop" onclick="stopAll()">⏹ Stop</button>
+      </div>
+      <div class="vrow">
+        <span class="vl">🔊 Volume</span>
+        <input type="range" id="vol" min="0" max="1" step="0.05" value="0.9">
+        <span id="vs">Ready</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="fbar">
+  <div>xCG = <span>L × W_rear / (W_front + W_rear)</span></div>
+  <div>Centrifugal F = <span>m × v² / r</span></div>
+  <div>Double speed → <span>4× force</span></div>
+  <div>Reaction dist = <span>v(m/s) × 2 sec</span></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  CANVAS SETUP
+// ═══════════════════════════════════════════
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const viz = document.getElementById('viz');
+let W, H;
+function resize(){
+  W = viz.clientWidth; H = viz.clientHeight;
+  cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+}
+resize();
+window.addEventListener('resize', () => { resize(); });
+
+// ═══════════════════════════════════════════
+//  SCENE DATA
+// ═══════════════════════════════════════════
+const SCENES = [
+{
+  id:0,
+  label:"Unladen @ 40 km/h",
+  speed:40, loadFrac:0, cgF:1.925, cgH:1.1,
+  weight:"~7,500 kg", payload:"NIL",
+  rearAxle:"~3,800 kg", risk:"LOW ✓", rc:"g",
+  mode:"straight",  // straight / speed-compare / turn / accident
+  nt:"Unladen Stallion — Moving at 40 km/h",
+  nb:`The truck is <b>completely empty</b> and travelling at 40 km/h. Watch the red CG sphere inside the transparent vehicle.
+<span class="br"></span>The CG sits <b>1.925 metres from the front axle</b> — almost centred, and only <b>1.1 m above ground</b>. Both axles share the load nearly equally. The truck is <b class="gr">very stable</b>.
+<span class="br"></span>Notice how the CG stays <b>low and centred</b> — even during movement, the truck barely sways.`,
+  speech:`The truck is completely empty and travelling at 40 kilometres per hour. Watch the red C-G sphere inside the transparent vehicle body. The Centre of Gravity sits 1.925 metres from the front axle — almost centred, and only 1.1 metres above the ground. Both axles share the load nearly equally. The truck is very stable. Notice how the C-G stays low and centred — even during movement, the truck barely sways.`
+},{
+  id:1,
+  label:"5-Ton Load @ 40 km/h",
+  speed:40, loadFrac:0.55, cgF:2.15, cgH:1.2,
+  weight:"~12,000 kg", payload:"~5,000 kg",
+  rearAxle:"~6,200 kg", risk:"MEDIUM ⚠", rc:"a",
+  mode:"straight",
+  nt:"5-Ton Load — Same Speed, CG has Shifted!",
+  nb:`Same speed — <b>40 km/h</b>. But now 5 tonnes of cargo is loaded. Watch the CG sphere — it has moved <b class="wr">rearward and upward</b>.
+<span class="br"></span>CG is now <b class="wr">2.15 m from front axle</b> — that is <b>22 cm further back</b> compared to unladen. The rear axle now carries <b>~6,200 kg</b> — nearly double the front.
+<span class="br"></span>The truck sways <b>more</b> during motion. Braking distance increases by <b class="wr">~20%</b>. Keep speed below 70 km/h.`,
+  speech:`Same speed — 40 kilometres per hour. But now 5 tonnes of cargo is loaded. Watch the C-G sphere — it has moved rearward and upward. C-G is now 2.15 metres from the front axle — that is 22 centimetres further back compared to unladen. The rear axle now carries about 6,200 kilograms — nearly double the front. The truck sways more during motion. Braking distance increases by 20 percent. Keep speed below 70 kilometres per hour.`
+},{
+  id:2,
+  label:"7.5-Ton Load @ 40 km/h",
+  speed:40, loadFrac:0.9, cgF:2.35, cgH:1.3,
+  weight:"~14,500 kg", payload:"~7,500 kg",
+  rearAxle:"~8,040 kg", risk:"HIGH ⚠⚠", rc:"r",
+  mode:"straight",
+  nt:"7.5-Ton Maximum Load — CG has shifted far!",
+  nb:`Still 40 km/h — but <b>maximum payload: 7,500 kg</b>. The CG has shifted dramatically.
+<span class="br"></span>CG is now <b class="wr">2.35 m from front axle</b> — <b class="wr">43 cm further back</b> than unladen! Height is now <b>1.3 m</b>. The rear axle carries a massive <b class="wr">8,040 kg</b> — front wheels lose grip.
+<span class="br"></span>Watch the truck body — it <b class="wr">sways heavily</b>. Inertia is extreme — stopping this truck requires <b>much more distance</b>. Maximum speed: <b class="wr">50–60 km/h only!</b>`,
+  speech:`Still 40 kilometres per hour — but maximum payload: 7,500 kilograms. The C-G has shifted dramatically. C-G is now 2.35 metres from the front axle — 43 centimetres further back than unladen! Height is now 1.3 metres. The rear axle carries a massive 8,040 kilograms — front wheels lose grip. Watch the truck body — it sways heavily. Inertia is extreme — stopping this truck requires much more distance. Maximum speed: 50 to 60 kilometres per hour only!`
+},{
+  id:3,
+  label:"Same Load — Speed Changes",
+  speed:40, loadFrac:0.9, cgF:2.35, cgH:1.3,
+  weight:"~14,500 kg", payload:"~7,500 kg",
+  rearAxle:"~8,040 kg", risk:"CRITICAL ⛔", rc:"r",
+  mode:"speed-compare",
+  nt:"Same Load — Watch What Speed Does to CG Forces",
+  nb:`The load is <b>fixed at 7.5 tonnes</b>. CG position does NOT change with speed. But watch the <b class="wr">force arrows</b> — they grow dramatically.
+<span class="br"></span><b>Physics law:</b> Force = mass × velocity². <b class="wr">Double the speed = 4× the force!</b>
+<span class="br"></span>At 40 km/h → reaction distance = <b>22 metres</b> before braking even starts.
+At 80 km/h → reaction distance = <b class="wr">44 metres!</b>
+<span class="br"></span>The CG tries to <b class="wr">lurch forward during braking</b> — higher speed means this lurch is 4× more violent.`,
+  speech:`The load is fixed at 7.5 tonnes. The C-G position does NOT change with speed. But watch the force arrows — they grow dramatically. Physics law: Force equals mass times velocity squared. Double the speed means 4 times the force! At 40 kilometres per hour, reaction distance is 22 metres before braking even starts. At 80 kilometres per hour, reaction distance is 44 metres! The C-G tries to lurch forward during braking — higher speed means this lurch is 4 times more violent.`
+},{
+  id:4,
+  label:"Turn @ 40 km/h",
+  speed:40, loadFrac:0.9, cgF:2.35, cgH:1.3,
+  weight:"~14,500 kg", payload:"~7,500 kg",
+  rearAxle:"~8,040 kg", risk:"HIGH ⚠⚠", rc:"r",
+  mode:"turn",
+  nt:"Taking a Turn at 40 km/h — CG Pushes Outward",
+  nb:`Full load. Speed: <b>40 km/h</b>. The truck enters a turn. Watch what happens to the CG.
+<span class="br"></span>The <b class="wr">centrifugal force arrow</b> pushes the CG <b>outward</b> — sideways, away from the turn. The truck body tilts. The outer tyres take extra load.
+<span class="br"></span>At 40 km/h with 7.5 tonnes, this turn is <b class="wr">at the edge of stability</b>. The CG height of 1.3 m is the danger — a taller CG means more outward push.
+<span class="br"></span>Watch the stability marker — it is in the <b class="wr">warning zone</b>.`,
+  speech:`Full load. Speed 40 kilometres per hour. The truck enters a turn. Watch what happens to the C-G. The centrifugal force arrow pushes the C-G outward — sideways, away from the turn. The truck body tilts. The outer tyres take extra load. At 40 kilometres per hour with 7.5 tonnes, this turn is at the edge of stability. The C-G height of 1.3 metres is the danger — a taller C-G means more outward push. Watch the stability marker — it is in the warning zone.`
+},{
+  id:5,
+  label:"Turn @ 80 km/h",
+  speed:80, loadFrac:0.9, cgF:2.35, cgH:1.3,
+  weight:"~14,500 kg", payload:"~7,500 kg",
+  rearAxle:"~8,040 kg", risk:"CRITICAL ⛔", rc:"r",
+  mode:"turn-fast",
+  nt:"Same Turn at 80 km/h — ROLLOVER!",
+  nb:`<b class="wr">SAME TURN — but now at 80 km/h!</b> The load and CG position are identical to the previous scenario. Only the speed doubled.
+<span class="br"></span>The centrifugal force is now <b class="wr">4 times larger!</b> The CG shifts violently to the outside. The inner tyres <b class="wr">lift off the ground</b>. The truck is about to overturn.
+<span class="br"></span><b class="wr">This is exactly how rollover accidents happen.</b> Same road. Same load. Same turn. Just double the speed.`,
+  speech:`SAME TURN — but now at 80 kilometres per hour! The load and C-G position are identical to the previous scenario. Only the speed doubled. The centrifugal force is now 4 times larger! The C-G shifts violently to the outside. The inner tyres lift off the ground. The truck is about to overturn. This is exactly how rollover accidents happen. Same road. Same load. Same turn. Just double the speed.`
+},{
+  id:6,
+  label:"NH-44 Accident",
+  speed:80, loadFrac:0, cgF:1.925, cgH:1.1,
+  weight:"~7,500 kg", payload:"NIL (Unladen!)",
+  rearAxle:"~3,800 kg", risk:"FATAL ⛔⛔", rc:"r",
+  mode:"accident",
+  nt:"NH-44 Real Accident — Chain Reaction",
+  nb:`<b class="wr">Real incident — NH-44, near Chenani Tunnel, Udhampur.</b> Two ALS trucks overturned.
+<span class="br"></span>The truck was <b>UNLADEN</b> — yet it crashed. Speed was <b class="wr">~80 km/h</b> in a convoy.
+<span class="br"></span>• Speed barrier on left → driver shifts right<br>• Another vehicle overtakes → driver shifts further right<br>• Right tyre hits median → <b class="wr">PUNCTURE!</b><br>• Wet road + flat tyre + 80 km/h = <b class="wr">GRIP GONE</b><br>• <b class="wr">TRUCK OVERTURNS!</b>
+<span class="br"></span><b>Lesson: Even an empty truck at high speed on a wet road CAN overturn.</b>`,
+  speech:`Real incident — NH 44, near Chenani Tunnel, Udhampur. Two ALS trucks overturned. The truck was unladen — yet it crashed. Speed was about 80 kilometres per hour in a convoy. Speed barrier on the left — driver shifts right. Another vehicle overtakes — driver shifts further right. Right tyre hits the road median — PUNCTURE! Wet road, flat tyre, and 80 kilometres per hour — grip is gone. The truck overturns! Lesson: Even an empty truck at high speed on a wet road CAN overturn. Speed is the silent killer.`
+}
+];
+
+// ═══════════════════════════════════════════
+//  ANIMATION STATE
+// ═══════════════════════════════════════════
+let cur = SCENES[0];
+let t = 0;
+let truckX = 0;           // truck world x (scrolling road)
+let roadOffset = 0;
+let bodySwayAngle = 0;    // truck body sway
+let turnPhase = 0;        // for turn scenarios
+let rolloverPhase = 0;    // 0→1 for accident
+let isRolling = false;
+let rollStartT = 0;
+let chainStep = -1;
+let chainTimerID = null;
+let speedDisplay = 0;
+let lastTS = 0;
+let rafID = null;
+
+// ═══════════════════════════════════════════
+//  DRAWING HELPERS
+// ═══════════════════════════════════════════
+function lerp(a,b,t){return a+(b-a)*t}
+function clamp(v,mn,mx){return Math.max(mn,Math.min(mx,v))}
+function eio(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
+
+function arrow(x1,y1,x2,y2,col,w,hs,opacity){
+  const dx=x2-x1,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy);
+  if(len<2)return;
+  const ux=dx/len,uy=dy/len;
+  ctx.save();
+  ctx.globalAlpha=opacity||1;
+  ctx.strokeStyle=col;ctx.fillStyle=col;
+  ctx.lineWidth=w;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2-ux*hs,y2-uy*hs);ctx.stroke();
+  const px=-uy*hs*.45,py=ux*hs*.45;
+  ctx.beginPath();ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-ux*hs+px,y2-uy*hs+py);
+  ctx.lineTo(x2-ux*hs-px,y2-uy*hs-py);
+  ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+
+function tag(text,x,y,fgCol,bgCol,sz){
+  ctx.save();
+  ctx.font=`600 ${sz||9}px Inter,sans-serif`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const tw=ctx.measureText(text).width+10;
+  ctx.fillStyle=bgCol||'rgba(0,0,0,.78)';
+  ctx.beginPath();ctx.roundRect(x-tw/2,y-8,tw,16,4);ctx.fill();
+  ctx.fillStyle=fgCol||'#ffffff';ctx.fillText(text,x,y);
+  ctx.restore();
+}
+
+function dash(x1,y1,x2,y2,col,w,d){
+  ctx.save();ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash(d||[5,4]);
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);ctx.restore();
+}
+
+// ═══════════════════════════════════════════
+//  DRAW TRANSPARENT STALLION (side view)
+//  originX = front axle ground point, originY = ground level
+// ═══════════════════════════════════════════
+function drawStallion(ox, oy, scl, loadFrac, sway, extra) {
+  // sway: truck body roll angle (radians)
+  // extra: {showForce, forceX, forceY, forceMag, showBrake, brakeMag, inertiaDir}
+  extra = extra || {};
+
+  const wb  = 4.5 * scl;  // wheelbase in px
+  const wr  = 0.55 * scl; // wheel radius
+
+  // Axle X positions (front = ox, rear = ox - wb)
+  const fax = ox, rax = ox - wb;
+  const axleY = oy; // axle center at ground contact
+
+  // ──────────────────────────────
+  // GROUND SHADOW
+  ctx.save();
+  const shadow = ctx.createRadialGradient(ox-wb/2, oy+4, wb*0.1, ox-wb/2, oy+4, wb*0.7);
+  shadow.addColorStop(0,'rgba(0,0,0,0.4)');
+  shadow.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=shadow;
+  ctx.beginPath();ctx.ellipse(ox-wb/2,oy+5,wb*0.7,wr*0.35,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+
+  // ──────────────────────────────
+  // BODY PIVOT = bottom center of chassis
+  const pivotX = ox - wb/2;
+  const pivotY = oy - wr;
+
+  ctx.save();
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate(sway);
+  ctx.translate(-pivotX, -pivotY);
+
+  // CHASSIS
+  const chY = oy - wr - scl*0.08;
+  ctx.fillStyle='rgba(18,30,55,0.7)';
+  ctx.beginPath();ctx.roundRect(rax-scl*.2, chY, wb+scl*.4, scl*.1, 3);ctx.fill();
+  ctx.strokeStyle='rgba(60,100,160,0.5)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.roundRect(rax-scl*.2, chY, wb+scl*.4, scl*.1, 3);ctx.stroke();
+
+  // CARGO BOX
+  const bodyBot = chY;
+  const bodyH   = 1.7 * scl;
+  const bodyTop = bodyBot - bodyH;
+  const bodyL   = rax - scl*0.12;
+  const bodyR   = fax - scl*0.58;
+  const bodyW   = bodyR - bodyL;
+
+  // Outer frame glow
+  ctx.shadowColor = 'rgba(40,120,80,0.25)';
+  ctx.shadowBlur  = 8;
+  ctx.strokeStyle = 'rgba(50,160,80,0.45)';
+  ctx.lineWidth   = 1.8;
+  ctx.beginPath();ctx.roundRect(bodyL, bodyTop, bodyW, bodyH, 6);ctx.stroke();
+  ctx.shadowBlur  = 0;
+
+  // Body fill (transparent)
+  const bGrad = ctx.createLinearGradient(0, bodyTop, 0, bodyBot);
+  bGrad.addColorStop(0,'rgba(20,45,80,0.1)');
+  bGrad.addColorStop(1,'rgba(15,35,65,0.2)');
+  ctx.fillStyle = bGrad;
+  ctx.beginPath();ctx.roundRect(bodyL, bodyTop, bodyW, bodyH, 6);ctx.fill();
+
+  // Structural ribs
+  const ribN = 7;
+  for(let i=1;i<ribN;i++){
+    const rx = bodyL + bodyW*i/ribN;
+    ctx.beginPath();ctx.moveTo(rx, bodyTop+5);ctx.lineTo(rx, bodyBot-4);
+    ctx.strokeStyle='rgba(50,160,80,0.18)';ctx.lineWidth=.8;ctx.stroke();
+  }
+  // Horizontal rails
+  [0.2, 0.55, 0.88].forEach(f => {
+    ctx.beginPath();ctx.moveTo(bodyL+4, bodyTop+bodyH*f);ctx.lineTo(bodyR-4, bodyTop+bodyH*f);
+    ctx.strokeStyle='rgba(50,160,80,0.15)';ctx.lineWidth=.7;ctx.stroke();
+  });
+
+  // CARGO FILL
+  if(loadFrac > 0) {
+    const lH  = bodyH * loadFrac * 0.88;
+    const lY  = bodyBot - lH;
+    const lGr = ctx.createLinearGradient(0,lY,0,bodyBot);
+    lGr.addColorStop(0,'rgba(55,110,45,0.5)');
+    lGr.addColorStop(1,'rgba(30,75,25,0.72)');
+    ctx.fillStyle=lGr;
+    ctx.beginPath();ctx.roundRect(bodyL+3,lY,bodyW-6,lH,4);ctx.fill();
+    // Cargo top edge
+    ctx.strokeStyle='rgba(100,220,70,0.55)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(bodyL+3,lY);ctx.lineTo(bodyR-3,lY);ctx.stroke();
+    // Sack rows
+    const rows = Math.floor(loadFrac*4), cols=5;
+    const sW=(bodyW-10)/cols, sH=lH/Math.max(rows,1)*0.82;
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+      ctx.beginPath();ctx.roundRect(bodyL+5+c*sW, bodyBot-6-(r+1)*sH, sW-3, sH-2, 2);
+      ctx.fillStyle=`rgba(${55+r*12},${105+r*10},${40+r*8},0.4)`;ctx.fill();
+      ctx.strokeStyle='rgba(80,160,55,0.28)';ctx.lineWidth=.6;ctx.stroke();
+    }
+  }
+
+  // TARPAULIN
+  if(loadFrac > 0.2){
+    ctx.fillStyle='rgba(18,80,38,0.3)';
+    ctx.beginPath();ctx.roundRect(bodyL-1,bodyTop-2,bodyW+2,10,3);ctx.fill();
+    ctx.strokeStyle='rgba(40,170,80,0.5)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.roundRect(bodyL-1,bodyTop-2,bodyW+2,10,3);ctx.stroke();
+  }
+
+  // CAB
+  const cabL = bodyR, cabR = fax + scl*0.28;
+  const cabW = cabR - cabL, cabH2 = 1.6*scl;
+  const cabTop = bodyBot - cabH2;
+
+  ctx.fillStyle='rgba(20,42,80,0.18)';
+  ctx.beginPath();ctx.roundRect(cabL, cabTop, cabW, cabH2, 5);ctx.fill();
+  ctx.strokeStyle='rgba(80,140,220,0.5)';ctx.lineWidth=1.8;
+  ctx.beginPath();ctx.roundRect(cabL, cabTop, cabW, cabH2, 5);ctx.stroke();
+
+  // Windshield
+  ctx.fillStyle='rgba(30,80,200,0.28)';
+  ctx.beginPath();
+  ctx.moveTo(cabL+cabW*.52, bodyBot);
+  ctx.lineTo(cabL+cabW*.58, cabTop+cabH2*.12);
+  ctx.lineTo(cabR-2, cabTop+cabH2*.08);
+  ctx.lineTo(cabR-2, bodyBot);
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(80,160,255,0.5)';ctx.lineWidth=1.2;ctx.stroke();
+
+  // Side window
+  ctx.fillStyle='rgba(30,70,180,0.2)';
+  ctx.beginPath();ctx.roundRect(cabL+3, cabTop+cabH2*.1, cabW*.44, cabH2*.42, 3);ctx.fill();
+  ctx.strokeStyle='rgba(80,160,255,0.4)';ctx.lineWidth=1;ctx.stroke();
+
+  // Headlight glow
+  ctx.fillStyle='rgba(255,245,180,0.85)';
+  ctx.shadowColor='rgba(255,230,100,0.7)';ctx.shadowBlur=10;
+  ctx.beginPath();ctx.roundRect(cabR-2, cabTop+cabH2*.52, 4, 12, 2);ctx.fill();
+  ctx.shadowBlur=0;
+
+  // Exhaust
+  ctx.strokeStyle='rgba(70,80,90,0.55)';ctx.lineWidth=scl*.07;
+  ctx.beginPath();ctx.moveTo(cabL+cabW*.28, cabTop);ctx.lineTo(cabL+cabW*.28, cabTop-scl*.45);ctx.stroke();
+  // Smoke (when moving)
+  if(cur.speed > 0){
+    for(let i=0;i<4;i++){
+      const sy = cabTop - scl*.45 - i*scl*.22 - (t%1.5)*scl*.22;
+      const sr = scl*.06+i*scl*.06;
+      ctx.beginPath();ctx.arc(cabL+cabW*.28+Math.sin(t*1.5+i)*sr*.6, sy, sr, 0, Math.PI*2);
+      ctx.fillStyle=`rgba(140,145,150,${0.28-i*.06})`;ctx.fill();
+    }
+  }
+
+  // SUSPENSION LINES
+  [fax, rax].forEach(ax => {
+    const sx = ax, st = chY, sb = oy - wr*1.05;
+    const steps=5;
+    ctx.beginPath();ctx.moveTo(sx, st);
+    for(let i=0;i<=steps;i++){
+      const yy=st+(sb-st)*i/steps;
+      ctx.lineTo(sx+(i%2===0?0:scl*.07), yy);
+    }
+    ctx.lineTo(sx, sb);
+    ctx.strokeStyle='rgba(80,130,200,0.45)';ctx.lineWidth=1.5;ctx.stroke();
+  });
+
+  // WHEELS (proper side-view)
+  const drawWheel = (ax, dual) => {
+    const ay = oy;
+    // Shadow
+    ctx.beginPath();ctx.ellipse(ax, ay+wr*.15, wr*.7, wr*.12, 0, 0, Math.PI*2);
+    ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fill();
+
+    // Tyre ring
+    ctx.beginPath();ctx.arc(ax, ay, wr, 0, Math.PI*2);
+    ctx.fillStyle='rgba(14,16,22,0.55)';ctx.fill();
+    ctx.strokeStyle='rgba(80,105,140,0.7)';ctx.lineWidth=scl*.17;ctx.stroke();
+
+    // Inner tyre (dual rear)
+    if(dual){
+      ctx.beginPath();ctx.arc(ax, ay, wr*1.09, 0, Math.PI*2);
+      ctx.strokeStyle='rgba(50,70,110,0.4)';ctx.lineWidth=scl*.09;ctx.stroke();
+    }
+
+    // Rim
+    ctx.beginPath();ctx.arc(ax, ay, wr*.58, 0, Math.PI*2);
+    ctx.fillStyle='rgba(40,52,78,0.68)';ctx.fill();
+    ctx.strokeStyle='rgba(90,120,180,0.55)';ctx.lineWidth=1.5;ctx.stroke();
+
+    // Spokes (rotating)
+    const spinAngle = (roadOffset/wr) % (Math.PI*2);
+    for(let i=0;i<6;i++){
+      const a = spinAngle + i/6*Math.PI*2;
+      ctx.beginPath();
+      ctx.moveTo(ax+Math.cos(a)*wr*.18, ay+Math.sin(a)*wr*.18);
+      ctx.lineTo(ax+Math.cos(a)*wr*.55, ay+Math.sin(a)*wr*.55);
+      ctx.strokeStyle='rgba(90,120,180,0.5)';ctx.lineWidth=1.2;ctx.stroke();
+    }
+    // Hub
+    ctx.beginPath();ctx.arc(ax, ay, wr*.18, 0, Math.PI*2);
+    ctx.fillStyle='rgba(80,105,160,0.8)';ctx.fill();
+    // Lug bolts
+    for(let i=0;i<6;i++){
+      const a = spinAngle + i/6*Math.PI*2;
+      ctx.beginPath();ctx.arc(ax+Math.cos(a)*wr*.38, ay+Math.sin(a)*wr*.38, scl*.032, 0, Math.PI*2);
+      ctx.fillStyle='rgba(140,170,220,0.7)';ctx.fill();
+    }
+
+    // Brake glow (if braking)
+    if(extra.showBrake){
+      const bAlpha = 0.3 + Math.sin(t*8)*0.3;
+      ctx.beginPath();ctx.arc(ax, ay, wr*.52, 0, Math.PI*2);
+      ctx.fillStyle=`rgba(255,80,20,${bAlpha})`;ctx.fill();
+    }
+  };
+
+  drawWheel(fax, false);
+  drawWheel(rax, true);
+
+  // AXLE BAR
+  ctx.strokeStyle='rgba(50,80,130,0.55)';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(rax-scl*.05, oy);ctx.lineTo(fax+scl*.05, oy);ctx.stroke();
+
+  ctx.restore(); // end body sway
+
+  // ══ CG VISUALIZATION (applied after sway so it's in world coords) ══
+  const cgLocalX = ox - cur.cgF * scl;
+  const cgWY     = oy - wr - cur.cgH * scl;
+
+  // CG vertical dashed line
+  dash(cgLocalX, oy-wr, cgLocalX, oy-wr-cur.cgH*scl-scl*.35, 'rgba(255,50,50,0.35)', 1, [3,3]);
+
+  // Distance brackets (front and rear)
+  const bY = oy + wr*1.1;
+  // Total bracket
+  ctx.strokeStyle='rgba(60,100,160,0.4)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(rax, bY);ctx.lineTo(fax, bY);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(rax,bY-4);ctx.lineTo(rax,bY+4);ctx.moveTo(fax,bY-4);ctx.lineTo(fax,bY+4);ctx.stroke();
+  tag('4.5 m wheelbase', (rax+fax)/2, bY+13, '#4a7aaa','rgba(0,0,0,.65)', 8);
+
+  // Front distance bracket
+  const bY2 = oy + wr*2.0;
+  arrow(cgLocalX, bY2, fax, bY2, 'rgba(255,140,80,0.75)', 1.5, 7);
+  tag(`${cur.cgF.toFixed(2)} m`, (cgLocalX+fax)/2, bY2-12, '#ffaa66','rgba(0,0,0,.7)',8);
+  // Rear distance bracket
+  arrow(cgLocalX, bY2, rax, bY2, 'rgba(80,160,255,0.75)', 1.5, 7);
+  const rearDist = (4.5 - cur.cgF).toFixed(2);
+  tag(`${rearDist} m`, (cgLocalX+rax)/2, bY2-12, '#66aaff','rgba(0,0,0,.7)',8);
+
+  // Height arrow
+  const hX = cgLocalX + scl*.35;
+  arrow(hX, oy-wr, hX, cgWY, 'rgba(100,210,255,0.7)', 1.5, 7);
+  tag(`h=${cur.cgH}m`, hX+scl*.25, (oy-wr+cgWY)/2, '#66ddff','rgba(0,0,0,.7)',8);
+
+  // AXLE LOAD BARS
+  const maxBarH = scl * 1.4;
+  const rearLoadFrac  = cur.cgF / 4.5;
+  const frontLoadFrac = 1 - rearLoadFrac;
+  const barW = scl * .22;
+  const barBaseY = oy + wr*.65;
+
+  // Rear bar
+  const rBH = rearLoadFrac * maxBarH;
+  const rBarGrad = ctx.createLinearGradient(0, barBaseY, 0, barBaseY+rBH);
+  rBarGrad.addColorStop(0, 'rgba(40,120,240,0.75)');
+  rBarGrad.addColorStop(1, 'rgba(20,70,180,0.85)');
+  ctx.fillStyle=rBarGrad;
+  ctx.beginPath();ctx.roundRect(rax-barW/2, barBaseY, barW, rBH, 3);ctx.fill();
+  ctx.strokeStyle='rgba(80,160,255,0.6)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(rax-barW/2, barBaseY, barW, rBH, 3);ctx.stroke();
+  tag('RA', rax, barBaseY+rBH+11, '#5599ee','rgba(0,0,0,.65)',8);
+  tag(cur.rearAxle, rax, barBaseY+rBH+23, '#4488cc','rgba(0,0,0,.65)',7);
+
+  // Front bar
+  const fBH = frontLoadFrac * maxBarH;
+  const fBarGrad = ctx.createLinearGradient(0, barBaseY, 0, barBaseY+fBH);
+  fBarGrad.addColorStop(0, 'rgba(20,200,220,0.65)');
+  fBarGrad.addColorStop(1, 'rgba(10,140,170,0.8)');
+  ctx.fillStyle=fBarGrad;
+  ctx.beginPath();ctx.roundRect(fax-barW/2, barBaseY, barW, fBH, 3);ctx.fill();
+  ctx.strokeStyle='rgba(40,220,240,0.55)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(fax-barW/2, barBaseY, barW, fBH, 3);ctx.stroke();
+  tag('FA', fax, barBaseY+fBH+11, '#22d4e8','rgba(0,0,0,.65)',8);
+
+  // INERTIA / BRAKING ARROW
+  if(extra.showBrake && extra.brakeMag){
+    const bMag = extra.brakeMag;
+    arrow(cgLocalX, cgWY, cgLocalX + bMag, cgWY, '#ff6600', 4, 16, 0.85);
+    tag('Inertia (load lurches forward)', cgLocalX + bMag*.5, cgWY-18, '#ff8844','rgba(0,0,0,.8)',9);
+  }
+
+  // CG SPHERE
+  const cgR = scl * .115;
+  // Outer pulse rings
+  for(let i=2;i>=0;i--){
+    const pr = cgR*(1.6+i*.6), pa = 0.12-i*.03, pulse=.8+Math.sin(t*3.5+i)*0.2;
+    ctx.beginPath();ctx.arc(cgLocalX, cgWY, pr*pulse, 0, Math.PI*2);
+    ctx.strokeStyle=`rgba(255,50,50,${pa})`;ctx.lineWidth=1.5;ctx.stroke();
+  }
+  // Sphere
+  const cgGrd = ctx.createRadialGradient(cgLocalX-cgR*.3, cgWY-cgR*.3, cgR*.08, cgLocalX, cgWY, cgR);
+  cgGrd.addColorStop(0,'rgba(255,140,100,.95)');
+  cgGrd.addColorStop(.5,'rgba(255,40,40,.9)');
+  cgGrd.addColorStop(1,'rgba(180,10,10,.88)');
+  ctx.beginPath();ctx.arc(cgLocalX, cgWY, cgR, 0, Math.PI*2);
+  ctx.fillStyle=cgGrd;ctx.fill();
+  ctx.strokeStyle='rgba(255,200,170,.7)';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.arc(cgLocalX, cgWY, cgR, 0, Math.PI*2);ctx.stroke();
+
+  // CG LABEL
+  tag('● CG', cgLocalX, cgWY-cgR-12, '#ff9977','rgba(0,0,0,.8)',9);
+
+  // STABILITY TRIANGLE (dashed lines from CG to tyre contacts)
+  ctx.setLineDash([4,4]);ctx.lineWidth=1;
+  ctx.strokeStyle='rgba(255,100,100,0.22)';
+  ctx.beginPath();ctx.moveTo(rax, oy);ctx.lineTo(cgLocalX, cgWY);ctx.lineTo(fax, oy);ctx.stroke();
+  ctx.setLineDash([]);
+
+  // CENTRIFUGAL / FORCE ARROW (for turn/speed scenarios)
+  if(extra.forceArrow){
+    const fa2 = extra.forceArrow;
+    const fPulse = .7+Math.sin(t*2)*0.3;
+    arrow(cgLocalX, cgWY, cgLocalX + fa2.dx*fPulse, cgWY + fa2.dy, fa2.col||'#ff7700', fa2.w||4, fa2.hs||18, .9);
+    tag(fa2.label, cgLocalX + fa2.dx*fPulse*.55, cgWY + fa2.dy*.5 - 18, fa2.col||'#ff9900','rgba(0,0,0,.8)', 9);
+  }
+
+  // GRAVITY ARROW (always down)
+  arrow(cgLocalX, cgWY, cgLocalX, cgWY + scl*.7, '#2090ff', 2.5, 12, .7);
+  tag('mg (Weight)', cgLocalX - scl*.4, cgWY+scl*.4, '#4aadff','rgba(0,0,0,.75)',8);
+}
+
+// ═══════════════════════════════════════════
+//  FRONT VIEW (for turn scenarios)
+// ═══════════════════════════════════════════
+function drawFrontView(cx, cy, scl, tiltA, loadFrac, cgH, forceMag, label2) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  const tw = 2.05*scl, wr2=.55*scl;
+  const ground=0;
+
+  // Box label
+  tag(label2||'FRONT VIEW (During Turn)', 0, -scl*2.2, '#f0b830','rgba(8,12,24,.85)',9);
+
+  // Ground
+  ctx.beginPath();ctx.moveTo(-tw*.85, ground);ctx.lineTo(tw*.85, ground);
+  ctx.strokeStyle='rgba(80,120,180,0.35)';ctx.lineWidth=1.5;ctx.stroke();
+
+  ctx.save();ctx.rotate(tiltA);
+
+  // Axle
+  ctx.beginPath();ctx.moveTo(-tw/2, ground);ctx.lineTo(tw/2, ground);
+  ctx.strokeStyle='rgba(50,90,150,0.55)';ctx.lineWidth=3;ctx.stroke();
+
+  // Body
+  const suspH = scl*.28;
+  const bodyW2 = tw*1.08, bH2 = 1.6*scl;
+  const bTop = ground - wr2 - suspH - bH2;
+  ctx.fillStyle='rgba(20,45,80,0.1)';
+  ctx.beginPath();ctx.roundRect(-bodyW2/2, bTop, bodyW2, bH2, 5);ctx.fill();
+  ctx.strokeStyle='rgba(50,160,80,0.42)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.roundRect(-bodyW2/2, bTop, bodyW2, bH2, 5);ctx.stroke();
+
+  // Load fill
+  if(loadFrac>0){
+    const lH=bH2*loadFrac*.86;
+    const lg=ctx.createLinearGradient(0,ground-wr2-suspH-lH,0,ground-wr2-suspH);
+    lg.addColorStop(0,'rgba(50,110,40,.45)');lg.addColorStop(1,'rgba(28,72,22,.68)');
+    ctx.fillStyle=lg;
+    ctx.beginPath();ctx.roundRect(-bodyW2/2+3,ground-wr2-suspH-lH,bodyW2-6,lH,3);ctx.fill();
+  }
+
+  // Wheels front view
+  [-tw/2, tw/2].forEach(wx => {
+    ctx.beginPath();ctx.arc(wx, ground, wr2, 0, Math.PI*2);
+    ctx.fillStyle='rgba(14,16,22,.5)';ctx.fill();
+    ctx.strokeStyle='rgba(80,105,140,.65)';ctx.lineWidth=scl*.16;ctx.stroke();
+    ctx.beginPath();ctx.arc(wx, ground, wr2*.55, 0, Math.PI*2);
+    ctx.fillStyle='rgba(40,52,78,.65)';ctx.fill();
+    ctx.strokeStyle='rgba(90,120,180,.5)';ctx.lineWidth=1.4;ctx.stroke();
+  });
+
+  // CG in front view
+  const cgY_fv = ground - wr2 - (cgH*scl);
+  ctx.beginPath();ctx.arc(0, cgY_fv, scl*.1, 0, Math.PI*2);
+  const cg2 = ctx.createRadialGradient(-scl*.03, cgY_fv-scl*.03, scl*.01, 0, cgY_fv, scl*.1);
+  cg2.addColorStop(0,'rgba(255,140,100,.95)');cg2.addColorStop(1,'rgba(200,20,20,.88)');
+  ctx.fillStyle=cg2;ctx.fill();
+  ctx.strokeStyle='rgba(255,200,170,.7)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(0, cgY_fv, scl*.1, 0, Math.PI*2);ctx.stroke();
+
+  // Height arrow
+  arrow(scl*.2, ground-wr2, scl*.2, cgY_fv, 'rgba(100,210,255,.65)', 1.2, 6);
+  tag(`h=${cgH}m`, scl*.45, (ground-wr2+cgY_fv)/2, '#66ddff','rgba(0,0,0,.7)',7);
+
+  // Stability angle arcs
+  const stAngL = Math.atan2(tw/2, cgH*scl);
+  ctx.beginPath();ctx.arc(0, cgY_fv, scl*.55, Math.PI*.5, Math.PI*.5+stAngL);
+  ctx.strokeStyle='rgba(40,200,80,.45)';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.beginPath();ctx.arc(0, cgY_fv, scl*.55, Math.PI*.5-stAngL, Math.PI*.5);
+  ctx.strokeStyle='rgba(40,200,80,.45)';ctx.lineWidth=1.5;ctx.stroke();
+  tag('stable', -scl*.7, cgY_fv+scl*.42, '#28c060','rgba(0,0,0,.65)',7);
+
+  // Dashed lines CG to tyre contacts
+  dash(0, cgY_fv, -tw/2, ground, 'rgba(255,80,80,.3)', 1, [3,3]);
+  dash(0, cgY_fv, tw/2, ground, 'rgba(255,80,80,.3)', 1, [3,3]);
+
+  ctx.restore(); // undo tilt
+
+  // Centrifugal force arrow (OUTSIDE tilt, so it's always horizontal in world)
+  if(forceMag > 0){
+    const cgY_world = ground - wr2 - cgH*scl*Math.cos(tiltA);
+    const fp = .65+Math.sin(t*2)*.35;
+    arrow(0, cgY_world, forceMag*fp, cgY_world, '#ff7700', 3.5, 15, .9);
+    tag('Centrifugal Force →', forceMag*.5, cgY_world-16, '#ff9900','rgba(0,0,0,.8)',8);
+    // Gravity arrow
+    arrow(0, cgY_world, 0, cgY_world+scl*.65, '#2090ff', 2.5, 11, .75);
+    tag('Weight ↓', scl*.25, cgY_world+scl*.38, '#4aadff','rgba(0,0,0,.75)',8);
+  }
+
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════
+//  SPEED COMPARISON DIAGRAM
+// ═══════════════════════════════════════════
+function drawSpeedCompare(cx, cy, scl) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  tag('STOPPING DISTANCE COMPARISON', 0, -scl*1.55, '#f0b830','rgba(0,0,0,.8)',10);
+
+  const v40=40/3.6, v80=80/3.6, react=2;
+  const d40=v40*react, d80=v80*react; // metres
+  const ppm = scl*.62; // px per metre
+
+  // Force comparison bars
+  const fy = -scl*.8;
+  tag('FORCE (F ∝ v²):', -scl*.5, fy-18, '#c0d4f0','rgba(0,0,0,0)',9);
+
+  // F at 40
+  const f40W = scl*.65;
+  ctx.fillStyle='rgba(255,180,40,0.7)';ctx.beginPath();ctx.roundRect(-scl*.5,fy-8,f40W,16,3);ctx.fill();
+  ctx.strokeStyle='rgba(255,200,80,.7)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(-scl*.5,fy-8,f40W,16,3);ctx.stroke();
+  tag('F at 40 km/h', -scl*.5+f40W/2, fy, '#ffe080','rgba(0,0,0,0)',8);
+
+  // F at 80 (4×)
+  const f80W = f40W*4;
+  const fy2 = fy+30;
+  ctx.fillStyle='rgba(255,60,30,0.65)';ctx.beginPath();ctx.roundRect(-scl*.5,fy2-8,Math.min(f80W,scl*2.8),16,3);ctx.fill();
+  ctx.strokeStyle='rgba(255,80,50,.7)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(-scl*.5,fy2-8,Math.min(f80W,scl*2.8),16,3);ctx.stroke();
+  tag('F at 80 km/h = 4× MORE!', -scl*.5+Math.min(f80W,scl*2.8)/2, fy2, '#ff6644','rgba(0,0,0,0)',8);
+
+  // Reaction distance strips
+  const rY = fy+65;
+  // Road strips
+  [-scl*.08, scl*.55].forEach((y, idx) => {
+    ctx.fillStyle='rgba(18,24,40,0.65)';ctx.beginPath();ctx.roundRect(-scl*.55,rY+y-14,d80*ppm+scl*.6,30,4);ctx.fill();
+    ctx.strokeStyle='rgba(50,80,130,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(-scl*.55,rY+y-14,d80*ppm+scl*.6,30,4);ctx.stroke();
+    // Center dashes
+    const dashCount = 8;
+    for(let i=0;i<dashCount;i++){
+      ctx.fillStyle='rgba(200,170,30,.3)';
+      ctx.beginPath();ctx.roundRect(-scl*.5+i*(d80*ppm/7), rY+y+8, d80*ppm/14, 4, 1);ctx.fill();
+    }
+  });
+
+  // 40 km/h reaction zone (orange)
+  ctx.fillStyle='rgba(255,130,0,0.28)';
+  ctx.beginPath();ctx.roundRect(-scl*.5, rY-scl*.08-14, d40*ppm, 30, 3);ctx.fill();
+  ctx.strokeStyle='rgba(255,140,30,.6)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.roundRect(-scl*.5, rY-scl*.08-14, d40*ppm, 30, 3);ctx.stroke();
+
+  // 80 km/h reaction zone (red)
+  ctx.fillStyle='rgba(240,40,20,0.28)';
+  ctx.beginPath();ctx.roundRect(-scl*.5, rY+scl*.55-14, d80*ppm, 30, 3);ctx.fill();
+  ctx.strokeStyle='rgba(255,50,30,.65)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.roundRect(-scl*.5, rY+scl*.55-14, d80*ppm, 30, 3);ctx.stroke();
+
+  tag(`40 km/h → ${d40}m reaction (before braking!)`, -scl*.5+d40*ppm/2, rY-scl*.08-22, '#ffaa44','rgba(0,0,0,.8)',8);
+  tag(`80 km/h → ${d80}m reaction (2× further!)`, -scl*.5+d80*ppm/2, rY+scl*.55-22, '#ff5533','rgba(0,0,0,.8)',8);
+
+  // Moving truck icons on each strip (animated)
+  const animOff = (t*40/3.6*ppm*.08)%(d80*ppm+scl*.5);
+  const animOff2 = (t*80/3.6*ppm*.08)%(d80*ppm+scl*.5);
+
+  const drawMiniTruck = (tx,ty,col) => {
+    ctx.fillStyle=col;
+    ctx.beginPath();ctx.roundRect(tx-22,ty-7,26,9,2);ctx.fill();
+    ctx.beginPath();ctx.roundRect(tx+2,ty-12,12,14,2);ctx.fill();
+    ctx.fillStyle='rgba(14,16,22,.8)';
+    [-14,10].forEach(wx=>{ctx.beginPath();ctx.arc(tx+wx,ty+2,4,0,Math.PI*2);ctx.fill();});
+    ctx.fillStyle='rgba(255,240,180,.8)';ctx.beginPath();ctx.arc(tx+15,ty-3,2,0,Math.PI*2);ctx.fill();
+  };
+  drawMiniTruck(-scl*.5+animOff, rY-scl*.08+2, 'rgba(45,110,55,.75)');
+  drawMiniTruck(-scl*.5+animOff2, rY+scl*.55+2, 'rgba(45,110,55,.75)');
+
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════
+//  ROLLOVER ANIMATION
+// ═══════════════════════════════════════════
+function drawRollover(cx,cy,scl,phase,chainSt){
+  ctx.save();ctx.translate(cx,cy);
+  const wr2=scl*.52, wb=scl*3.8;
+  const ground=0, maxA=Math.PI*.9;
+  const angle = eio(clamp(phase,0,1))*maxA;
+
+  tag('NH-44 ACCIDENT SEQUENCE', 0, -scl*1.8, '#e83030','rgba(0,0,0,.85)',10);
+
+  // Ground
+  ctx.beginPath();ctx.moveTo(-scl*3, ground);ctx.lineTo(scl*3, ground);
+  ctx.strokeStyle='rgba(80,120,180,.35)';ctx.lineWidth=2;ctx.stroke();
+  // Wet road marks
+  for(let i=-4;i<=4;i++){
+    ctx.beginPath();ctx.moveTo(i*scl*.5, ground);ctx.lineTo(i*scl*.5+scl*.18, ground);
+    ctx.strokeStyle='rgba(40,100,180,.3)';ctx.lineWidth=3;ctx.stroke();
+  }
+
+  // Pivot: right rear tyre contact
+  const pivX = scl*1.5, pivY = ground;
+  ctx.save();ctx.translate(pivX,pivY);ctx.rotate(-angle);
+
+  // Simplified truck
+  const fa=-wb+scl*.4, ra=scl*.4;
+  [fa, ra].forEach((ax,i)=>{
+    ctx.beginPath();ctx.arc(ax,-wr2,wr2,0,Math.PI*2);
+    ctx.fillStyle='rgba(14,16,22,.5)';ctx.fill();
+    ctx.strokeStyle='rgba(80,105,140,.65)';ctx.lineWidth=scl*.15;ctx.stroke();
+    ctx.beginPath();ctx.arc(ax,-wr2,wr2*.55,0,Math.PI*2);
+    ctx.fillStyle='rgba(40,52,78,.65)';ctx.fill();
+  });
+  const bL=fa-scl*.1, bR=ra+scl*.25, bH3=scl*1.5;
+  ctx.fillStyle='rgba(20,45,80,.15)';
+  ctx.beginPath();ctx.roundRect(bL,-wr2*2-bH3,bR-bL,bH3,5);ctx.fill();
+  ctx.strokeStyle='rgba(50,160,80,.42)';ctx.lineWidth=1.8;
+  ctx.beginPath();ctx.roundRect(bL,-wr2*2-bH3,bR-bL,bH3,5);ctx.stroke();
+  // CG on rollover truck
+  const cgLX = scl*(1.5-cur.cgF*0.85);
+  const cgLY = -wr2-cur.cgH*scl*.85;
+  const cg3=ctx.createRadialGradient(cgLX,cgLY,scl*.01,cgLX,cgLY,scl*.1);
+  cg3.addColorStop(0,'rgba(255,140,100,.9)');cg3.addColorStop(1,'rgba(200,20,20,.85)');
+  ctx.beginPath();ctx.arc(cgLX,cgLY,scl*.1,0,Math.PI*2);
+  ctx.fillStyle=cg3;ctx.fill();
+  ctx.strokeStyle='rgba(255,200,170,.7)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(cgLX,cgLY,scl*.1,0,Math.PI*2);ctx.stroke();
+  tag('CG',cgLX,cgLY-scl*.14,'#ff9977','rgba(0,0,0,.8)',8);
+  ctx.restore();
+
+  // Phase label
+  const pLabel = phase<.15?'Normal travel at 80 km/h':phase<.45?'Tyre puncture — control loss!':phase<.75?'SKIDDING...':'OVERTURNED!';
+  const pCol   = phase<.15?'#22c060':phase<.45?'#e08820':'#e83030';
+  tag(pLabel, 0, -wr2*2-scl*1.8, pCol,'rgba(0,0,0,.85)',11);
+
+  // Chain reaction steps
+  const CHAIN = [
+    '① 80 km/h in convoy',
+    '② Speed barrier on left',
+    '③ Overtaking vehicle → driver biased right',
+    '④ Right tyre hits median → PUNCTURE!',
+    '⑤ Wet road + flat tyre → Grip gone',
+    '⑥ TRUCK OVERTURNS!'
+  ];
+  const CC = ['#22c060','#f0b830','#f0b830','#e08820','#e08820','#e83030'];
+  ctx.save();ctx.translate(scl*.4, scl*.1);
+  CHAIN.forEach((s,i)=>{
+    const active=i<=chainSt, done=i<chainSt;
+    ctx.globalAlpha=active?1:.28;
+    ctx.fillStyle=done?'#22c060':active?CC[i]:'#2a4060';
+    ctx.font=`${active?'600':'400'} 9px Inter,sans-serif`;
+    ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.beginPath();ctx.arc(8,i*19,3.5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=active?CC[i]:'#2a4060';
+    ctx.fillText(s, 18, i*19);
+  });
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════
+//  MAIN RENDER LOOP
+// ═══════════════════════════════════════════
+function drawLoop(ts){
+  rafID = requestAnimationFrame(drawLoop);
+  const dt = Math.min((ts-lastTS)/1000,.05);
+  lastTS = ts; t += dt;
+
+  // Road scroll
+  roadOffset += cur.speed * dt * 0.28;
+
+  // Speed display lerp
+  speedDisplay = lerp(speedDisplay, cur.speed, dt*3);
+
+  // Body sway
+  const swayAmp = cur.loadFrac>0 ? 0.018 + cur.loadFrac*0.025 : 0.007;
+  const swayFreq = cur.mode==='turn'||cur.mode==='turn-fast' ? 0 : .7;
+  bodySwayAngle = Math.sin(t*swayFreq)*swayAmp;
+
+  // Turn sway
+  if(cur.mode==='turn'||cur.mode==='turn-fast'){
+    const maxTilt = cur.mode==='turn-fast' ? 0.28 : 0.13;
+    turnPhase = Math.sin(t*.55)*maxTilt;
+    bodySwayAngle = turnPhase;
+  }
+
+  ctx.clearRect(0,0,W,H);
+
+  // ── BACKGROUND ──
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#06080f');bg.addColorStop(1,'#05070e');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+
+  // Subtle grid
+  ctx.strokeStyle='rgba(25,45,80,.22)';ctx.lineWidth=.5;
+  const gs=Math.min(W,H)/14;
+  for(let x=0;x<W;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  const scl = Math.min(W,H)/11;
+
+  // ── ROAD (scrolling) ──
+  const roadY = H*.62;
+  const roadH = H*.22;
+
+  // Road surface gradient
+  const roadGrd=ctx.createLinearGradient(0,roadY-roadH*.5,0,roadY+roadH*.5);
+  roadGrd.addColorStop(0,'rgba(14,18,30,.95)');
+  roadGrd.addColorStop(.5,'rgba(18,22,35,1)');
+  roadGrd.addColorStop(1,'rgba(10,14,25,.98)');
+  ctx.fillStyle=roadGrd;ctx.beginPath();ctx.roundRect(0,roadY-roadH*.5,W,roadH,0);ctx.fill();
+
+  // Road edge lines
+  ctx.strokeStyle='rgba(255,255,220,.18)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,roadY-roadH*.5);ctx.lineTo(W,roadY-roadH*.5);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,roadY+roadH*.5);ctx.lineTo(W,roadY+roadH*.5);ctx.stroke();
+  ctx.strokeStyle='rgba(255,220,50,.22)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(0,roadY-roadH*.45);ctx.lineTo(W,roadY-roadH*.45);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,roadY+roadH*.45);ctx.lineTo(W,roadY+roadH*.45);ctx.stroke();
+
+  // Center dashes (moving)
+  const dashLen=52, dashGap=38, totalCycle=dashLen+dashGap;
+  const offset = -(roadOffset*2) % totalCycle;
+  for(let x=offset;x<W+dashLen;x+=totalCycle){
+    ctx.fillStyle='rgba(220,190,40,.45)';
+    ctx.beginPath();ctx.roundRect(x,roadY-3,dashLen,6,3);ctx.fill();
+  }
+
+  // Tyre skid marks (for braking/accident)
+  if(cur.mode==='speed-compare'||cur.mode==='accident'){
+    const skidOff = -(roadOffset*1.5)%180;
+    ctx.strokeStyle='rgba(20,20,30,.55)';ctx.lineWidth=4;
+    [roadY-16, roadY+16].forEach(sy=>{
+      for(let x=skidOff;x<W;x+=180){
+        ctx.beginPath();ctx.moveTo(x,sy);ctx.lineTo(x+100,sy);ctx.stroke();
+      }
+    });
+  }
+
+  // Mountains background
+  ctx.fillStyle='rgba(10,16,28,.9)';
+  ctx.beginPath();
+  ctx.moveTo(0,roadY-roadH*.5);
+  [0,.08,.15,.22,.3,.38,.47,.56,.65,.74,.82,.9,1].forEach((f,i)=>{
+    const my = roadY-roadH*.5 - [60,110,80,130,70,100,90,120,65,105,75,115,60][i];
+    ctx.lineTo(W*f, my);
+  });
+  ctx.lineTo(W,roadY-roadH*.5);ctx.closePath();ctx.fill();
+
+  // Horizon glow
+  const hGrd=ctx.createLinearGradient(0,roadY-roadH*.5-30,0,roadY-roadH*.5);
+  hGrd.addColorStop(0,'rgba(20,60,120,0)');
+  hGrd.addColorStop(1,'rgba(20,60,120,.18)');
+  ctx.fillStyle=hGrd;ctx.fillRect(0,roadY-roadH*.5-30,W,30);
+
+  // Distant trees (parallax)
+  for(let i=0;i<14;i++){
+    const tx=(i*137+Math.floor(roadOffset*.15))%W;
+    const ty=roadY-roadH*.52;
+    const th=25+((i*73)%30);
+    ctx.fillStyle='rgba(8,22,10,.9)';
+    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx-9,ty+th);ctx.lineTo(tx+9,ty+th);ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(12,30,14,.7)';
+    ctx.beginPath();ctx.roundRect(tx-3,ty+th-3,6,th*.4,1);ctx.fill();
+  }
+
+  // ── TRUCK POSITION ──
+  const truckGroundY = roadY;
+  let mainTruckX;
+  let secondTruckX = null;
+
+  if(cur.mode==='speed-compare'){
+    // Two trucks side by side
+    mainTruckX = W*.45 - roadOffset*.04 % 50;
+    secondTruckX = W*.45 - roadOffset*.08 % 50;
+    // Keep on screen
+    mainTruckX = W*.45;
+    secondTruckX = W*.45;
+  } else {
+    mainTruckX = W * (cur.mode==='turn'||cur.mode==='turn-fast'||cur.mode==='accident'?0.38:0.5);
+  }
+
+  // Draw road annotations BEFORE truck
+  // "Ground" label
+  tag('Road Surface', W*.08, roadY+roadH*.48+8, '#2a4a6a','rgba(0,0,0,0)',7);
+
+  // ── MAIN DRAW based on mode ──
+  if(cur.mode==='straight'){
+    // Speed HUD on road
+    tag(`${Math.round(speedDisplay)} km/h ▶`, W*.82, roadY-roadH*.65, '#2878e0','rgba(8,12,24,.8)',11);
+    drawStallion(mainTruckX, truckGroundY, scl, cur.loadFrac, bodySwayAngle, {});
+  }
+  else if(cur.mode==='speed-compare'){
+    // Draw speed comparison diagram on right half
+    drawSpeedCompare(W*.78, H*.45, scl*.75);
+    // Divider
+    ctx.beginPath();ctx.moveTo(W*.58,H*.04);ctx.lineTo(W*.58,H*.96);
+    ctx.strokeStyle='rgba(30,60,120,.4)';ctx.lineWidth=1;ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);
+
+    // Truck with inertia arrow (braking lurch)
+    const brakeMag = scl*1.8;
+    const inertiaDir = 1; // forward lurch
+    tag(`FULL LOAD — ${Math.round(speedDisplay)} km/h`, mainTruckX, roadY-H*.25, '#e83030','rgba(8,12,24,.85)',10);
+    drawStallion(mainTruckX, truckGroundY, scl*.88, cur.loadFrac, bodySwayAngle,
+      {showBrake:true, brakeMag: brakeMag,
+       forceArrow:{dx:brakeMag*.6, dy:0, col:'#ff5500', w:4, hs:16, label:'Inertia (braking lurch)'}});
+  }
+  else if(cur.mode==='turn'){
+    drawStallion(mainTruckX, truckGroundY, scl*.88, cur.loadFrac, bodySwayAngle,
+      {forceArrow:{dx:scl*1.1, dy:0, col:'#ff8800', w:3.5, hs:14, label:'Centrifugal Force'}});
+    // Front view on right
+    ctx.beginPath();ctx.moveTo(W*.63,H*.04);ctx.lineTo(W*.63,H*.96);
+    ctx.strokeStyle='rgba(30,60,120,.4)';ctx.lineWidth=1;ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);
+    drawFrontView(W*.82, truckGroundY - scl*.5, scl*.88, turnPhase, cur.loadFrac, cur.cgH, scl*1.1, `FRONT VIEW @ 40 km/h`);
+  }
+  else if(cur.mode==='turn-fast'){
+    const rollTilt = .22 + Math.sin(t*.7)*.08;
+    drawStallion(mainTruckX, truckGroundY, scl*.88, cur.loadFrac, rollTilt,
+      {forceArrow:{dx:scl*2.2, dy:0, col:'#e83030', w:5, hs:20, label:'Centrifugal Force (4× more!)'}});
+    ctx.beginPath();ctx.moveTo(W*.63,H*.04);ctx.lineTo(W*.63,H*.96);
+    ctx.strokeStyle='rgba(30,60,120,.4)';ctx.lineWidth=1;ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);
+    drawFrontView(W*.82, truckGroundY - scl*.5, scl*.88, rollTilt, cur.loadFrac, cur.cgH, scl*2.2, `FRONT VIEW @ 80 km/h (DANGER!)`);
+
+    // "ROLLOVER IMMINENT" flash
+    if(Math.sin(t*4)>0){
+      tag('⚠ ROLLOVER IMMINENT!', W*.38, roadY-H*.28, '#e83030','rgba(20,0,0,.85)',13);
+    }
+  }
+  else if(cur.mode==='accident'){
+    drawRollover(W*.42, truckGroundY, scl*.78, rolloverPhase, chainStep);
+    // If not rolled yet, show truck
+    if(rolloverPhase < .1){
+      drawStallion(mainTruckX+scl*1.5, truckGroundY, scl*.75, 0, bodySwayAngle, {});
+    }
+  }
+
+  // ── COMPARE OVERLAY: show CG shift across scenarios 0-2 ──
+  if(cur.mode==='straight'){
+    // Draw mini CG track comparison (bottom strip)
+    const compY = H*.9;
+    const compW = W*.55;
+    const compX = W*.22;
+
+    ctx.fillStyle='rgba(8,12,20,.75)';
+    ctx.beginPath();ctx.roundRect(compX-8,compY-8,compW+16,36,6);ctx.fill();
+    ctx.strokeStyle='rgba(30,55,100,.5)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect(compX-8,compY-8,compW+16,36,6);ctx.stroke();
+
+    tag('CG position comparison across all 3 load conditions (same 40 km/h speed):', compX+compW/2-20, compY+2, '#7a9abd','rgba(0,0,0,0)',8);
+
+    const cgScenarios = [
+      {cgF:1.925, col:'#22c060', label:'Unladen'},
+      {cgF:2.15, col:'#e08820', label:'5-Ton'},
+      {cgF:2.35, col:'#e83030', label:'7.5-Ton'},
+    ];
+    const trackW = compW-20;
+    const trackX = compX+10;
+    // Track bar
+    ctx.fillStyle='rgba(12,20,36,.9)';ctx.beginPath();ctx.roundRect(trackX,compY+14,trackW,10,5);ctx.fill();
+    ctx.strokeStyle='rgba(40,70,120,.5)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(trackX,compY+14,trackW,10,5);ctx.stroke();
+    tag('Front Axle',trackX,compY+28,'#2a4a7a','rgba(0,0,0,0)',7);
+    tag('Rear Axle',trackX+trackW,compY+28,'#2a4a7a','rgba(0,0,0,0)',7);
+
+    cgScenarios.forEach(({cgF,col,label},i)=>{
+      const cx2 = trackX + (cgF/4.5)*trackW;
+      const active = cgF===cur.cgF;
+      ctx.beginPath();ctx.arc(cx2,compY+19, active?6:4,0,Math.PI*2);
+      ctx.fillStyle=col;ctx.fill();
+      if(active){
+        ctx.strokeStyle='#fff';ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.arc(cx2,compY+19,6,0,Math.PI*2);ctx.stroke();
+      }
+      tag(label,cx2,compY+12,col,'rgba(0,0,0,0)',7);
+    });
+  }
+
+  // ── SPEED HUD TOP LEFT ──
+  ctx.fillStyle='rgba(8,12,22,.82)';
+  ctx.beginPath();ctx.roundRect(12,10,105,58,8);ctx.fill();
+  ctx.strokeStyle='rgba(30,55,100,.5)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(12,10,105,58,8);ctx.stroke();
+  ctx.font='600 9px Inter,sans-serif';ctx.fillStyle='#344a66';ctx.textAlign='left';ctx.textBaseline='top';
+  ctx.fillText('SPEED',18,16);
+  ctx.font=`700 26px Rajdhani,sans-serif`;
+  ctx.fillStyle= speedDisplay>70?'#e83030':speedDisplay>40?'#e08820':'#2878e0';
+  ctx.fillText(Math.round(speedDisplay), 18, 26);
+  ctx.font='600 9px Inter,sans-serif';ctx.fillStyle='#344a66';ctx.fillText('km/h',70,36);
+  ctx.font='500 9px Inter,sans-serif';ctx.fillStyle='#2878e0';
+  ctx.fillText(`React: ${Math.round(speedDisplay/3.6*2)}m`, 18, 56);
+
+  // Legend (bottom-left)
+  const lx=12, ly=H-80;
+  ctx.fillStyle='rgba(6,9,16,.8)';ctx.beginPath();ctx.roundRect(lx-4,ly-4,178,66,6);ctx.fill();
+  ctx.strokeStyle='rgba(30,55,100,.4)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(lx-4,ly-4,178,66,6);ctx.stroke();
+
+  const lgItems=[
+    {col:'#ff4444',type:'circle',lbl:'Centre of Gravity (CG)'},
+    {col:'rgba(40,120,240,.7)',type:'rect',lbl:'Rear Axle Load'},
+    {col:'rgba(20,200,220,.6)',type:'rect',lbl:'Front Axle Load'},
+    {col:'rgba(50,110,40,.6)',type:'rect',lbl:'Cargo'},
+  ];
+  lgItems.forEach(({col,type,lbl},i)=>{
+    if(type==='circle'){
+      ctx.beginPath();ctx.arc(lx+7,ly+i*15+5,5,0,Math.PI*2);
+      ctx.fillStyle=col;ctx.fill();
+    } else {
+      ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(lx+2,ly+i*15,10,10,2);ctx.fill();
+    }
+    ctx.font='400 9px Inter,sans-serif';ctx.fillStyle='#7a9abd';ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.fillText(lbl,lx+20,ly+i*15+5);
+  });
+}
+
+requestAnimationFrame(drawLoop);
+
+// ═══════════════════════════════════════════
+//  SCENE CONTROLLER
+// ═══════════════════════════════════════════
+function go(idx){
+  stopAll();
+  cur = SCENES[idx];
+  document.querySelectorAll('.stab').forEach((t2,i)=>t2.classList.toggle('on',i===idx));
+
+  // Stats
+  document.getElementById('s-spd').textContent = cur.speed+' km/h';
+  document.getElementById('s-wt').textContent  = cur.weight;
+  document.getElementById('s-cg').textContent  = cur.cgF.toFixed(3)+' m';
+  document.getElementById('s-cgh').textContent = cur.cgH+' m';
+  document.getElementById('s-ra').textContent  = cur.rearAxle;
+  document.getElementById('s-risk').textContent = cur.risk;
+  document.getElementById('s-risk').className = 'sv '+cur.rc;
+
+  // CG shift bar (0–100% across wheelbase 4.5m)
+  const pct = (cur.cgF/4.5)*100;
+  document.getElementById('cgfill').style.width   = pct+'%';
+  document.getElementById('cgneedle').style.left  = pct+'%';
+  document.getElementById('cgfill').style.background =
+    pct<45?'var(--green)':pct<58?'var(--amber)':'var(--red)';
+  document.getElementById('cgval').textContent = `CG @ ${cur.cgF.toFixed(3)} m from front axle`;
+
+  // Narration
+  document.getElementById('nt').textContent  = cur.nt;
+  document.getElementById('nb').innerHTML    = cur.nb;
+
+  // Reset
+  t=0; roadOffset=0; bodySwayAngle=0; turnPhase=0;
+  rolloverPhase=0; isRolling=false; chainStep=-1; speedDisplay=cur.speed;
+}
+
+// ═══════════════════════════════════════════
+//  PLAY / STOP
+// ═══════════════════════════════════════════
+function playScene(){
+  document.getElementById('pb').textContent='⏳ Playing...';
+  setTimeout(()=>document.getElementById('pb').textContent='▶ Play & Narrate', 8000);
+
+  if(cur.mode==='accident'){
+    rolloverPhase=0;
+    isRolling=true;
+    const st=performance.now();
+    const animR=(ts)=>{
+      rolloverPhase = clamp((ts-st)/4000, 0, 1);
+      if(rolloverPhase<1) requestAnimationFrame(animR);
+      else isRolling=false;
+    };
+    requestAnimationFrame(animR);
+
+    if(chainTimerID) clearInterval(chainTimerID);
+    let cs=-1;
+    chainTimerID=setInterval(()=>{
+      cs++; chainStep=cs;
+      if(cs>=6) clearInterval(chainTimerID);
+    }, 700);
+  }
+
+  speak(cur.speech);
+}
+
+function stopAll(){
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  if(chainTimerID) clearInterval(chainTimerID);
+  document.getElementById('pb').textContent='▶ Play & Narrate';
+  document.getElementById('vs').textContent='Stopped';
+  document.getElementById('vs').className='';
+  isRolling=false; rolloverPhase=0; chainStep=-1;
+}
+
+// ═══════════════════════════════════════════
+//  SPEECH (English)
+// ═══════════════════════════════════════════
+const SYN = window.speechSynthesis;
+function speak(text){
+  if(!SYN) return;
+  SYN.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang='en-IN'; u.volume=parseFloat(document.getElementById('vol').value);
+  u.rate=0.84; u.pitch=1.05;
+  const vv = SYN.getVoices();
+  const v = vv.find(v=>/en[-_]IN/i.test(v.lang)&&/google/i.test(v.name))
+          ||vv.find(v=>/en[-_]IN/i.test(v.lang))
+          ||vv.find(v=>/en[-_]GB/i.test(v.lang))
+          ||vv.find(v=>/en/i.test(v.lang));
+  if(v) u.voice=v;
+  u.onstart=()=>{document.getElementById('vs').textContent='Speaking...';document.getElementById('vs').className='spk'};
+  u.onend=()=>{document.getElementById('vs').textContent='Done';document.getElementById('vs').className=''};
+  u.onerror=()=>{document.getElementById('vs').textContent='Voice N/A';document.getElementById('vs').className=''};
+  SYN.speak(u);
+}
+if(SYN){SYN.onvoiceschanged=()=>SYN.getVoices();SYN.getVoices();}
+
+go(0);
+</script>
+</body>
+</html>
